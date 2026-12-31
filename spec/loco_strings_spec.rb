@@ -132,6 +132,36 @@ RSpec.describe LocoStrings do
   end
 
   describe "XCStringsFile" do
+    it "round-trips source keys when the catalog has no localizations" do
+      path = "spec/test_files/test.xcstrings"
+      entries = {
+        "Hello %@" => { "comment" => "Greeting", "extractionState" => "manual", "shouldTranslate" => false },
+        "%lld coins" => {}
+      }
+      File.write(path, JSON.generate("sourceLanguage" => "en", "strings" => entries, "version" => "1.0"))
+
+      strings = LocoStrings.load(path)
+      strings.read
+      strings.write
+
+      expect(JSON.parse(File.read(path)).fetch("strings")).to eq(entries)
+    ensure
+      FileUtils.rm_f(path)
+    end
+
+    it "keeps a source-only comment alongside translated strings and plural variations" do
+      fixture = "spec/test_files/Localizable.xcstrings"
+      path = "spec/test_files/test.xcstrings"
+      strings = LocoStrings.load(fixture)
+      strings.read
+      strings.update_file_path(path)
+      strings.write
+
+      expect(JSON.parse(File.read(path))).to eq(JSON.parse(File.read(fixture)))
+    ensure
+      FileUtils.rm_f(path)
+    end
+
     it "reads strings from a strings file" do
       strings = LocoStrings.load("spec/test_files/Localizable.xcstrings")
       result = strings.read

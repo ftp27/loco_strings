@@ -32,11 +32,7 @@ module LocoStrings
     private
 
     def generate_keys
-      keys = []
-      @translations.each do |_, translation|
-        keys += translation.keys
-      end
-      keys.uniq
+      @translations.values.flat_map(&:keys) | @strings.keys
     end
 
     def encode_key(key)
@@ -44,18 +40,16 @@ module LocoStrings
       sorted_keys.each do |language|
         process_language(row, language, key)
       end
-      # Bare keys (no per-language unit, e.g. compiler-extracted source-only keys) have nothing for
-      # add_translation_flag to read — fall back to the source-string flag so shouldTranslate persists.
-      row["shouldTranslate"] = false if !row.key?("shouldTranslate") && @strings[key]&.translatable == false
-      state = @extraction_states[key]
-      return row if state.nil?
+
+      # A source-only key has no per-language unit to supply its comment or flag.
+      source = @strings[key]
+      add_translation_flag(row, source) if source
 
       # Keep Xcode's alphabetical field order: comment, extractionState, localizations, shouldTranslate.
-      ordered = {}
-      ordered["comment"] = row.delete("comment") if row.key?("comment")
-      ordered["extractionState"] = state
-      ordered.merge!(row)
-      ordered
+      {
+        "comment" => row.delete("comment") || source&.comment,
+        "extractionState" => @extraction_states[key]
+      }.compact.merge(row)
     end
 
     def sorted_keys
